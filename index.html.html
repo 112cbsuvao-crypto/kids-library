@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📚 AI Подбор Детских Книг</title>
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --secondary: #a29bfe;
+            --background: #f0f3f5;
+            --card-bg: #ffffff;
+            --text: #2d3436;
+            --accent: #00b894; /* Зеленый для поиска */
+            --danger: #ff7675;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+
+        header {
+            text-align: center;
+            padding: 30px 0;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border-radius: 0 0 25px 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 { margin: 0; font-size: 2.2rem; }
+        h2 { color: var(--primary); border-bottom: 2px solid var(--secondary); padding-bottom: 10px; margin-top: 0; }
+        .subtitle { opacity: 0.9; font-size: 1.1rem; margin-top: 10px; }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #636e72; }
+        
+        select, input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #dfe6e9;
+            border-radius: 8px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: border 0.3s;
+        }
+        select:focus, input:focus, textarea:focus { border-color: var(--primary); outline: none; }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: transform 0.1s, background 0.3s;
+        }
+        button:hover { background-color: #5649c0; transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+        
+        button.search-btn { background-color: var(--accent); width: 100%; font-size: 1.2rem; }
+        button.search-btn:hover { background-color: #00a383; }
+
+        button.secondary { background-color: #dfe6e9; color: #2d3436; width: auto; }
+        button.secondary:hover { background-color: #b2bec3; }
+        
+        button.danger { background-color: var(--danger); width: auto; }
+
+        /* Results Styling */
+        .book-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        
+        .book-item {
+            background: #fff;
+            border: 1px solid #dfe6e9;
+            border-left: 5px solid var(--primary);
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.2s;
+        }
+        .book-item:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+
+        .book-title { font-size: 1.2rem; font-weight: bold; color: var(--primary); margin-bottom: 5px; }
+        .book-author { font-style: italic; color: #636e72; margin-bottom: 10px; font-size: 0.9rem; }
+        .book-desc { font-size: 0.95rem; margin-bottom: 15px; flex-grow: 1; }
+        
+        .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 15px; }
+        .tag {
+            background: var(--secondary);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+        }
+
+        .action-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+        .save-btn {
+            background: var(--accent);
+            padding: 8px 15px;
+            font-size: 0.9rem;
+            width: auto;
+        }
+
+        /* Navigation */
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: white;
+            padding: 10px;
+            border-radius: 50px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .nav-btn {
+            background: transparent;
+            color: var(--text);
+            border: 2px solid transparent;
+            width: auto;
+            padding: 8px 20px;
+            font-size: 0.95rem;
+        }
+        .nav-btn:hover { background: #f0f3f5; color: var(--primary); transform: none; }
+        .nav-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 2px 5px rgba(108, 92, 231, 0.3);
+        }
+
+        .section { display: none; animation: fadeIn 0.3s; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 8px;
+            display: none;
+            font-weight: bold;
+        }
+        .status.success { background: #dff9fb; color: #00b894; border: 1px solid #00b894; }
+        .status.error { background: #ff7675; color: white; }
+        .status.loading { background: #ffeaa7; color: #d35400; }
+
+        .api-info {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+            border-left: 4px solid #2196f3;
+        }
+        .api-info a { color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="container">
+        <h1>📚 AI Подбор Книг</h1>
+        <div class="subtitle">Умный поиск детской литературы через OpenRouter</div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="nav-tabs">
+        <button class="nav-btn active" onclick="showSection('search')">🔍 Подбор книг</button>
+        <button class="nav-btn" onclick="showSection('library')">📖 Моя библиотека</button>
+        <button class="nav-btn" onclick="showSection('manual')">📝 Добавить вручную</button>
+        <button class="nav-btn" onclick="showSection('settings')">⚙️ Настройки</button>
+    </div>
+
+    <!-- Секция Поиска -->
+    <div id="search" class="section active">
+        <div class="card">
+            <h2>🤖 Умный поиск по критериям</h2>
+            <p style="color: #636e72; margin-bottom: 20px;">AI проанализирует тысячи книг и подберет лучшие варианты под ваш запрос.</p>
+            
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>👶 Возраст ребенка</label>
+                    <select id="search-age">
+                        <option value="3-5 лет">3-5 лет (Дошкольники)</option>
+                        <option value="6-8 лет">6-8 лет (Начальная школа)</option>
+                        <option value="9-12 лет">9-12 лет (Средняя школа)</option>
+                        <option value="13-16 лет">13-16 лет (Подростки)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>🎭 Жанр или Тема</label>
+                    <select id="search-genre">
+                        <option value="Приключения">Приключения</option>
+                        <option value="Фэнтези">Фэнтези и Магия</option>
+                        <option value="Научная фантастика">Научная фантастика</option>
+                        <option value="Детектив">Детективы и Тайны</option>
+                        <option value="Сказки народов мира">Сказки народов мира</option>
+                        <option value="Животные">Про животных</option>
+                        <option value="Школа и дружба">Школа и дружба</option>
+                        <option value="История">Исторические</option>
+                        <option value="Обучающие">Обучающие / Энциклопедии</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>💡 Дополнительные пожелания (необязательно)</label>
+                <input type="text" id="search-extra" placeholder="Например: про космос, добрая сказка перед сном, без страшных моментов...">
+            </div>
+
+            <div class="form-group">
+                <label>🔢 Сколько вариантов подобрать?</label>
+                <select id="search-count">
+                    <option value="3">3 книги</option>
+                    <option value="5" selected>5 книг</option>
+                    <option value="10">10 книг</option>
+                </select>
+            </div>
+
+            <button class="search-btn" onclick="searchBooks()">🚀 Найти книги</button>
+            <div id="search-status" class="status"></div>
+        </div>
+
+        <div id="search-results-area" style="display:none;">
+            <h3>📚 Результаты подбора:</h3>
+            <div id="search-results" class="book-list"></div>
+        </div>
+    </div>
+
+    <!-- Секция Библиотеки -->
+    <div id="library" class="section">
+        <div class="card">
+            <h2>📖 Сохраненные книги</h2>
+            <div style="margin-bottom: 15px; display: flex; gap: 10px;">
+                <button class="secondary" onclick="renderLibrary()">🔄 Обновить</button>
+                <button class="danger" onclick="clearLibrary()">🗑 Очистить всё</button>
+            </div>
+            <div id="library-list" class="book-list"></div>
+            <p id="empty-lib-msg" style="text-align: center; color: #b2bec3; display: none;">Библиотека пуста. Найдите книги через поиск!</p>
+        </div>
+    </div>
+
+    <!-- Секция Ручного добавления -->
+    <div id="manual" class="section">
+        <div class="card">
+            <h2>📝 Добавить известную книгу</h2>
+            <div class="form-group">
+                <label>📖 Название</label>
+                <input type="text" id="man-title" placeholder="Гарри Поттер...">
+            </div>
+            <div class="form-group">
+                <label>✍️ Автор</label>
+                <input type="text" id="man-author" placeholder="Дж. К. Роулинг">
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>🎭 Жанр</label>
+                    <input type="text" id="man-genre" placeholder="Фэнтези">
+                </div>
+                <div class="form-group">
+                    <label>👶 Возраст</label>
+                    <select id="man-age">
+                        <option value="3-5 лет">3-5 лет</option>
+                        <option value="6-8 лет">6-8 лет</option>
+                        <option value="9-12 лет">9-12 лет</option>
+                        <option value="13-16 лет">13-16 лет</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>📝 Краткое описание</label>
+                <textarea id="man-desc" rows="3"></textarea>
+            </div>
+            <button onclick="addManualBook()">➕ Сохранить в библиотеку</button>
+        </div>
+    </div>
+
+    <!-- Секция Настроек -->
+    <div id="settings" class="section">
+        <div class="card">
+            <h2>⚙️ Настройки OpenRouter</h2>
+            <div class="api-info">
+                <p>🔑 Для работы поиска необходим API ключ.</p>
+                <p>1. Зарегистрируйтесь на <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai</a>.</p>
+                <p>2. Создайте ключ (Create Key).</p>
+                <p>3. Вставьте ключ ниже. Он хранится только в вашем браузере.</p>
+            </div>
+            <div class="form-group">
+                <label>API Key</label>
+                <input type="password" id="api-key" placeholder="sk-or-...">
+            </div>
+            <div class="form-group">
+                <label>Модель AI</label>
+                <input type="text" id="api-model" value="meta-llama/llama-3-8b-instruct:free">
+                <small style="color: #636e72;">Рекомендуется бесплатная модель Llama 3</small>
+            </div>
+            <button onclick="saveSettings()">💾 Сохранить настройки</button>
+            <button class="secondary" onclick="checkConnection()" style="margin-left: 10px;">📡 Проверить ключ</button>
+            <div id="settings-status" class="status"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- State ---
+    let books = JSON.parse(localStorage.getItem('myLibraryBooks')) || [];
+    let apiKey = localStorage.getItem('or_api_key') || '';
+    let apiModel = localStorage.getItem('or_api_model') || 'meta-llama/llama-3-8b-instruct:free';
+
+    // --- Init ---
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('api-key').value = apiKey;
+        document.getElementById('api-model').value = apiModel;
+        renderLibrary();
+    });
+
+    // --- Navigation ---
+    function showSection(id) {
+        document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        event.target.classList.add('active');
+        if(id === 'library') renderLibrary();
+    }
+
+    // --- Settings Logic ---
+    function saveSettings() {
+        const key = document.getElementById('api-key').value.trim();
+        const model = document.getElementById('api-model').value.trim();
+        if(!key) return alert('Введите ключ!');
+        
+        apiKey = key;
+        apiModel = model;
+        localStorage.setItem('or_api_key', apiKey);
+        localStorage.setItem('or_api_model', apiModel);
+        showStatus('settings-status', '✅ Настройки сохранены', 'success');
+    }
+
+    function checkConnection() {
+        if(!apiKey) return showStatus('settings-status', '⚠️ Нет ключа', 'error');
+        showStatus('settings-status', '⏳ Проверка...', 'loading');
+        fetch("https://openrouter.ai/api/v1/models", { headers: { "Authorization": `Bearer ${apiKey}` } })
+        .then(res => res.ok ? showStatus('settings-status', '✅ Ключ работает!', 'success') : showStatus('settings-status', '❌ Ошибка ключа', 'error'))
+        .catch(() => showStatus('settings-status', '❌ Ошибка сети', 'error'));
+    }
+
+    // --- Search Logic (The Core) ---
+    async function searchBooks() {
+        if(!apiKey) {
+            alert('⚠️ Сначала настройте API ключ в разделе "Настройки"!');
+            showSection('settings');
+            return;
+        }
+
+        const age = document.getElementById('search-age').value;
+        const genre = document.getElementById('search-genre').value;
+        const extra = document.getElementById('search-extra').value;
+        const count = document.getElementById('search-count').value;
+        const statusEl = document.getElementById('search-status');
+        const resultsArea = document.getElementById('search-results-area');
+        const resultsContainer = document.getElementById('search-results');
+
+        resultsArea.style.display = 'none';
+        resultsContainer.innerHTML = '';
+        showStatus('search-status', `⏳ Ищем лучшие книги для возраста ${age}...`, 'loading');
+
+        const prompt = `Ты опытный библиотекарь и эксперт по детской литературе.
+        Подбери ${count} реальных или очень похожих на реальные книг для детей.
+        
+        Критерии:
+        1. Возраст: ${age}
+        2. Жанр/Тема: ${genre}
+        3. Дополнительно: ${extra || 'Нет'}
+
+        Верни ответ ТОЛЬКО в формате JSON массива объектов. Никакого лишнего текста.
+        Формат объекта:
+        {
+            "title": "Название книги",
+            "author": "Автор",
+            "description": "Краткое описание сюжета (2-3 предложения)",
+            "why_fit": "Почему эта книга подходит (1 предложение)"
+        }`;
+
+        try {
+            const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${apiKey}`,
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": window.location.href,
+                    "X-Title": "Kids Book Search"
+                },
+                body: JSON.stringify({
+                    "model": apiModel,
+                    "messages": [
+                        {"role": "system", "content": "Ты полезный ассистент. Отвечай только валидным JSON."},
+                        {"role": "user", "content": prompt}
+                    ]
+                })
+            });
+
+            if(!response.ok) throw new Error(`Ошибка API: ${response.status}`);
+            
+            const data = await response.json();
+            let content = data.choices[0].message.content;
+            
+            // Очистка от markdown кода, если AI его добавит
+            content = content.replace(/```json/g, '').replace(/```/g, '').trim();
+            
+            const foundBooks = JSON.parse(content);
+
+            // Отображение результатов
+            resultsArea.style.display = 'block';
+            foundBooks.forEach(book => {
+                const div = document.createElement('div');
+                div.className = 'book-item';
+                div.innerHTML = `
+                    <div>
+                        <div class="tags">
+                            <span class="tag">${genre}</span>
+                            <span class="tag">${age}</span>
+                        </div>
+                        <div class="book-title">${book.title}</div>
+                        <div class="book-author">✍️ ${book.author}</div>
+                        <div class="book-desc">${book.description}</div>
+                        <div style="font-size: 0.85rem; color: #00b894; margin-bottom: 10px;">
+                            💡 ${book.why_fit}
+                        </div>
+                    </div>
+                    <div class="action-row">
+                        <button class="save-btn" onclick='saveToLibrary(${JSON.stringify(book).replace(/'/g, "&apos;")}, "${age}", "${genre}")'>
+                            💾 В библиотеку
+                        </button>
+                    </div>
+                `;
+                resultsContainer.appendChild(div);
+            });
+
+            showStatus('search-status', `✅ Найдено ${foundBooks.length} книг!`, 'success');
+
+        } catch (error) {
+            console.error(error);
+            showStatus('search-status', `❌ Ошибка поиска: ${error.message}`, 'error');
+        }
+    }
+
+    // --- Library Logic ---
+    function saveToLibrary(bookObj, age, genre) {
+        const newBook = {
+            id: Date.now(),
+            title: bookObj.title,
+            author: bookObj.author,
+            description: bookObj.description,
+            age: age,
+            genre: genre,
+            date: new Date().toLocaleDateString()
+        };
+        
+        books.unshift(newBook);
+        localStorage.setItem('myLibraryBooks', JSON.stringify(books));
+        alert('✅ Книга сохранена в библиотеку!');
+        showSection('library');
+    }
+
+    function renderLibrary() {
+        const container = document.getElementById('library-list');
+        const emptyMsg = document.getElementById('empty-lib-msg');
+        container.innerHTML = '';
+
+        if(books.length === 0) {
+            emptyMsg.style.display = 'block';
+            return;
+        }
+        emptyMsg.style.display = 'none';
+
+        books.forEach(book => {
+            const div = document.createElement('div');
+            div.className = 'book-item';
+            div.style.borderLeftColor = '#00b894';
+            div.innerHTML = `
+                <div>
+                    <div class="tags">
+                        <span class="tag" style="background:#00b894">${book.genre}</span>
+                        <span class="tag" style="background:#00b894">${book.age}</span>
+                    </div>
+                    <div class="book-title">${book.title}</div>
+                    <div class="book-author">${book.author || 'Неизвестный автор'}</div>
+                    <div class="book-desc">${book.description}</div>
+                </div>
+                <div class="action-row">
+                    <button class="danger" style="font-size:0.8rem; padding:5px 10px;" onclick="deleteBook(${book.id})">Удалить</button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function addManualBook() {
+        const title = document.getElementById('man-title').value;
+        const author = document.getElementById('man-author').value;
+        const genre = document.getElementById('man-genre').value;
+        const age = document.getElementById('man-age').value;
+        const desc = document.getElementById('man-desc').value;
+
+        if(!title) return alert('Введите название!');
+
+        const newBook = {
+            id: Date.now(),
+            title, author, genre, age, description: desc,
+            date: new Date().toLocaleDateString()
+        };
+
+        books.unshift(newBook);
+        localStorage.setItem('myLibraryBooks', JSON.stringify(books));
+        alert('✅ Добавлено!');
+        // Очистка полей
+        document.getElementById('man-title').value = '';
+        document.getElementById('man-author').value = '';
+        document.getElementById('man-desc').value = '';
+        showSection('library');
+    }
+
+    function deleteBook(id) {
+        if(confirm('Удалить эту книгу?')) {
+            books = books.filter(b => b.id !== id);
+            localStorage.setItem('myLibraryBooks', JSON.stringify(books));
+            renderLibrary();
+        }
+    }
+
+    function clearLibrary() {
+        if(confirm('Удалить ВСЕ книги из библиотеки?')) {
+            books = [];
+            localStorage.setItem('myLibraryBooks', JSON.stringify(books));
+            renderLibrary();
+        }
+    }
+
+    // --- Utils ---
+    function showStatus(id, msg, type) {
+        const el = document.getElementById(id);
+        el.textContent = msg;
+        el.className = `status ${type}`;
+        el.style.display = 'block';
+        if(type === 'success' || type === 'error') {
+            setTimeout(() => el.style.display = 'none', 4000);
+        }
+    }
+</script>
+
+</body>
+</html>
